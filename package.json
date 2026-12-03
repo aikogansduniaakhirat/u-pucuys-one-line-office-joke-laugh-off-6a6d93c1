@@ -1,0 +1,11 @@
+{
+  "name": "u-pucuys-one-line-office-joke-laugh-off-6a6d93c1",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A program that writes one line to /output/entry.txt: a one-line office joke where the 8am all-hands was moved for the CEO, who declined the invite at 7:58 and t",
+  "license": "MIT",
+  "scripts": {
+    "entry": "MAKEFUN_OUTPUT_DIR=out node main.ts"
+  }
+}

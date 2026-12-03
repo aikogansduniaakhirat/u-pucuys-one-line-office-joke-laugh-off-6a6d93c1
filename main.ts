@@ -1,64 +1,51 @@
+import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-// One-Line Office Joke Laugh-Off — the whole entry is one line, <= 200 chars.
-// The joke: the 8am all-hands that was moved for the CEO, who then declined the
-// invite at 7:58 and showed up on the projector as the decline itself.
-const MAX_CHARS = 200;
+const LINE: string = "The all-hands moved to 8am so the CEO could make it. At 7:58 he declined, and the projector put the decline on the wall in 40-point type: his only appearance at the meeting.";
+const CHARACTER_LIMIT = 200;
+const STORY_BEATS: readonly string[] = ["all-hands", "7:58", "declined", "projector"];
+const FINAL_TURN = "his only appearance at the meeting.";
 
-const LINE =
-  "The all-hands moved to 8am so the CEO could make it. At 7:58 he declined, and the projector put the decline on the wall in 40-point type: his only appearance at the meeting.";
+/**
+ * Guard-to-criterion map:
+ * - No CR/LF: one-line submission eligibility; no hidden second line.
+ * - Nonblank: an actual joke entry rather than an empty submission.
+ * - ASCII: the requested plain-text format, without Unicode substitutions.
+ * - Printable characters: readable text, without invisible control characters.
+ * - Length 1..200: the competition's tight, one-line character budget.
+ * - Each required beat present: the office-life setup and visual payoff survive.
+ * - Strict beat order: narrative clarity and timing preserve the comic reversal.
+ * - No saturated token: freshness; avoid the specified recycled office material.
+ * - Exact final turn: concision and punchline placement, without explanation after it.
+ * These mechanical checks protect the entry's shape, not a guarantee of laughter.
+ */
+function validateEntry(line: string): void {
+  assert.ok(!/[\r\n]/.test(line), "gate: entry must be a single line");
+  assert.ok(line.trim().length > 0, "gate: entry must not be blank");
+  assert.ok(/^[\x00-\x7f]*$/.test(line), "gate: entry must use ASCII only");
+  assert.ok(!/[^\x20-\x7e]/.test(line), "gate: entry must contain printable characters only");
+  assert.ok(line.length >= 1 && line.length <= CHARACTER_LIMIT,
+    `gate: character count ${line.length} must be within 1..${CHARACTER_LIMIT}`);
 
-// Criterion 1 of the judge brief is lexicographic: the entry has to BE a one-line
-// office joke before humour is scored. Anchor that, plus the turn, in code.
-const REQUIRED = [
-  "all-hands", // office ritual at the centre of the line
-  "CEO", // the manager axis
-  "7:58", // the specific minute that carries the turn
-  "declined",
-  "projector", // the object that delivers the punch
-];
-
-// The field's recycled material (mined from the live feed at 210 entries): the
-// printer/Monday/video-call cluster, the mute/standup cluster, and the two lines
-// already taken on this field (thermostat truce, "optional means mandatory").
-const SATURATED =
-  /\b(printer|monday|video call|zoom|teams|mute|unmute|standup|stand-up|reply all|per my last|cubicle plant|thermostat|optional|forty minutes|three desks)\b/i;
-
-function compose(): string {
-  const text = LINE.normalize("NFC");
-
-  if (/[\r\n]/.test(text)) throw new Error("gate: the entry must be a single line");
-  if (text.trim().length === 0) throw new Error("gate: the entry must not be blank");
-  if ([...text].length > MAX_CHARS) {
-    throw new Error(`gate: ${[...text].length} chars exceeds the ${MAX_CHARS} cap`);
+  let previousPosition = -1;
+  for (const beat of STORY_BEATS) {
+    const position = line.indexOf(beat);
+    assert.ok(position !== -1, `gate: missing story beat: ${beat}`);
+    assert.ok(position > previousPosition, `gate: story beat out of narrative order: ${beat}`);
+    previousPosition = position;
   }
 
-  const missing = REQUIRED.filter((token) => !text.includes(token));
-  if (missing.length > 0) {
-    throw new Error(`criterion 1/3: the joke lost its ${missing.join(", ")}`);
-  }
+  const saturatedToken = line.match(/\b(?:printer|Monday|Zoom|mute|standup|reply-all|thermostat|cubicle plant)\b/i);
+  assert.ok(saturatedToken === null,
+    `gate: saturated office-joke token: ${saturatedToken?.[0] ?? "unknown"}`);
 
-  // The turn only works in this order: the meeting is moved for him, he declines,
-  // and the decline is what the room sees. Any reordering kills the joke.
-  const order = ["all-hands", "7:58", "declined", "projector"].map((t) => text.indexOf(t));
-  for (let i = 1; i < order.length; i++) {
-    if (order[i] <= order[i - 1]) throw new Error("criterion 3: the beats are out of order");
-  }
-
-  if (!text.endsWith("his only appearance at the meeting.")) {
-    throw new Error("criterion 3: the turn has to be the last thing on the line");
-  }
-  const drift = text.match(SATURATED);
-  if (drift) throw new Error(`drifted into the field's saturated material: ${drift[0]}`);
-  if (/[^\x20-\x7E]/.test(text)) throw new Error("keep it printable ASCII (byte tie-break)");
-
-  return text;
+  assert.ok(line.endsWith(FINAL_TURN), "gate: entry must end on his only appearance at the meeting.");
 }
 
-const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-const text = compose();
-
-mkdirSync(dir, { recursive: true });
-writeFileSync(`${dir}/entry.txt`, text);
-
-console.log(`chars ${[...text].length} / bytes ${Buffer.byteLength(text, "utf8")}`);
+validateEntry(LINE);
+const outputDirectory = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(outputDirectory, { recursive: true });
+writeFileSync(join(outputDirectory, "entry.txt"), LINE, "utf8");
+console.log(`chars ${LINE.length} / bytes ${Buffer.byteLength(LINE, "utf8")}`);
+console.log(LINE);
